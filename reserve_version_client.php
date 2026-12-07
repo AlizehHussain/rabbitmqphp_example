@@ -15,10 +15,10 @@ else
 }
 
 $request = array();
-$request['type'] = "reserve_version";
+$request['type'] = "set_status";
 $request['bundle_name'] = "login_bundle";
-$request['password'] = "password";
-$request['message'] = $msg;
+$request['version_num'] = 1.8;
+$request['status'] = "passed";
 $response = $client->send_request($request);
 //$response = $client->publish($request);
 
