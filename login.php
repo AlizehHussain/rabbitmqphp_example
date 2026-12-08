@@ -1,7 +1,11 @@
 <?php
 ?>
 <!DOCTYPE html>
+<head>
+<meta name ="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
 
+</head>
 <h3>Login</h3>
 <form onsubmit="return validate(this)" method="POST">
 <div>

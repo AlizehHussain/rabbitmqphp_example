@@ -4,7 +4,10 @@ require_once('path.inc');
 require_once('get_host_info.inc');
 require_once('rabbitMQLib.inc');
 ?>
-
+<head>
+<meta name ="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
 <h1><em>Logging out...</em></h1>
 
 <script>
