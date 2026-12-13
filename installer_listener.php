@@ -118,6 +118,34 @@ function doInstallBundle($bundle_path)
         ];
       }
     }
+
+    //run services
+    $services = $manifest['services'] ['svc'] ?? [];
+    //loop through services and start them
+    foreach($services as $svc)
+      {
+        //check if service name is valid
+        if(!preg_match('/^[a-zA-Z0-9._@-]+$/', $svc)) 
+        {
+          cleanup($temp_folder);
+          return [
+            "success" => false, 
+            "message" => "Invalid service name: $svc"
+          ];
+        }
+
+        //restart the service
+        exec("sudo -n systemctl restart " . escapeshellarg($svc), $output, $result_code);
+        //check if the service was restarted
+        if($result_code !== 0)
+          { 
+            cleanup($temp_folder);
+            return [
+              "success" => false, 
+              "message" => "Failed to restart service: $svc"
+            ];
+          }
+      }
     //clean up the temp folder
     cleanup($temp_folder);
 
@@ -125,6 +153,8 @@ function doInstallBundle($bundle_path)
       "success" => true, 
       "message" => "Bundle installed successfully"
     ];
+
+
  }
 
 function requestProcessor($request)
