@@ -32,8 +32,9 @@ if(!is_dir($bundle_folder) || !is_file($bundle_folder . "/bundle.ini"))
 // convert folder path into absolute path to be used by tar
 $bundle_folder = realpath($bundle_folder);
 
-// connection to deploy server via rabbitmq
-$client = new rabbitMQClient("testRabbitMQ.ini","testServer");
+// connection to deploy server via rabbitmq and getting the appropriate section
+$deploy_section = getenv("DEPLOY_SECTION") ?: "testServer";
+$client = new rabbitMQClient("testRabbitMQ.ini",$deploy_section);
 // request of reserving version & bundle name
 $request = array();
 $request['type'] = "reserve_version";
@@ -69,18 +70,34 @@ if($result_code !== 0)
         echo "Failed to create tar file\n";
         exit(1);
     }
+
+//get the deploy server connection details
+$deploy_host = getenv("DEPLOY_HOST") ?: "100.94.129.76";
+$deploy_user = getenv("DEPLOY_USER") ?: "alizeh";
+$deploy_key = getenv("DEPLOY_KEY") ?: "/home/alizeh/.ssh/deploy_fetch";
+
+//buid remote path
+$remote_file = $deploy_user . "@" . $deploy_host . ":/opt/deploy/bundles/";
+
+  //upload tar file to deploy server using scp
+  $command = "scp -i " . escapeshellarg($deploy_key) . " -o BatchMode=yes " . " -o ConnectTimeout=10 " .
+  escapeshellarg($tar_path) . " " . escapeshellarg($remote_file);
+
+  exec($command, $output, $result_code);
+
+  //checl if it was uploaded
+  if($result_code !== 0)
+    {
+        unlink($tar_path);
+        echo "Failed to upload bundle\n";
+        exit(1);
+        
+    }
+    //delete tmp file
+    unlink($tar_path);
+
 // else build the path in the deploy folder to move the tar file into it
 $path = "/opt/deploy/bundles/". $tar_file;
-// copy the tar file to the deploy folder (geeksforgeeks eg for copy function)
-if(!copy ($tar_path, $path))
-    {
-        echo "Failed to copy tar file to deploy folder\n";
-        exit(1);
-    }
-
-// delete the temp file from tmp folder
-unlink($tar_path);
-
 // print the final path 
 echo "Bundle created successfully at: $path\n";
 
