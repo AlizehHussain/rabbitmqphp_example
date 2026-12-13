@@ -554,8 +554,7 @@ function requestProcessor($request)
       return doSetStatus($request['bundle_name'] ??  "", $request['version_num'] ?? "",
       $request['status'] ?? "");
     case "register_bundle":
-      return doRegisterBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "",
-      $request['disk_location'] ?? "");
+      return doRegisterBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "",);
     case "deploy_bundle":
       return doDeployBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "", 
       $request['env'] ?? "", $request['layer'] ?? "");
