@@ -242,6 +242,11 @@ function requestProcessor($request)
 }
 //get the installer section from the env
 $installer_section = getenv("INSTALLER_SECTION");
+if ($installer_section === false || $installer_section === "")
+  {
+    echo "INSTALLER_SECTION is not set\n";
+    exit(1);
+  }
 //start the server
 $server = new rabbitMQServer("testRabbitMQ.ini", $installer_section);
 
