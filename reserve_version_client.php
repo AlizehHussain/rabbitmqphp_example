@@ -4,7 +4,7 @@ require_once('path.inc');
 require_once('get_host_info.inc');
 require_once('rabbitMQLib.inc');
 
-$client = new rabbitMQClient("testRabbitMQ.ini","testServer");
+$client = new rabbitMQClient("testRabbitMQ.ini","installerServer");
 if (isset($argv[1]))
 {
   $msg = $argv[1];
@@ -15,10 +15,8 @@ else
 }
 
 $request = array();
-$request['type'] = "set_status";
-$request['bundle_name'] = "login_bundle";
-$request['version_num'] = 1.8;
-$request['status'] = "passed";
+$request['type'] = "install_bundle";
+$request['bundle_path'] = "/opt/deploy/bundles/test_bundle";
 $response = $client->send_request($request);
 //$response = $client->publish($request);
 
