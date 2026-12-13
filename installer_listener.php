@@ -14,7 +14,7 @@ function cleanup($temp_folder) {
 function doInstallBundle($bundle_path) 
 {
   //check if the bundle path given and is valid
-  if(empty($bundle_path) || !is_string($bundle_path) || !is_file($bundle_path) ||
+  if(empty($bundle_path) || !is_string($bundle_path) ||
   !preg_match('#^/opt/deploy/bundles/[a-zA-Z0-9_-]+-v[0-9]+\.tar\.gz$#', $bundle_path))
   {
     return [
@@ -45,25 +45,68 @@ function doInstallBundle($bundle_path)
       ];
     }
 
-  //unpack the bundle
-  $command = "tar -xzf " . escapeshellarg($bundle_path) . " -C " . escapeshellarg($temp_folder);
+    //get the deploy server section from the env
+    $deploy_host = getenv("DEPLOY_HOST") ?: "localhost";
+    $deploy_user = getenv("DEPLOY_USER") ?: "alizeh";
+    $deploy_key = getenv("DEPLOY_KEY") ?: "/home/alizeh/.ssh/deploy_fetch";
+
+    //check host and user against regex
+    if(!preg_match('/^[a-zA-Z0-9._-]+$/', $deploy_host) || !preg_match('/^[a-zA-Z0-9._@-]+$/', $deploy_user)) 
+    {
+      cleanup($temp_folder);
+      return [
+        "success" => false, 
+        "message" => "Invalid deploy host or user"
+      ];
+    }
+
+    // path of storage to downloaded bundle
+    $downloaded_bundle_path = $temp_folder . ".tar.gz";
+    //make remote address
+    $remote_file = $deploy_user . "@" . $deploy_host . ":" . $bundle_path;
+
+  //download the bundle from deploy
+  $command = "scp -i " . escapeshellarg($deploy_key) . " -o BatchMode=yes " . " -o ConnectTimeout=10 " .
+  escapeshellarg($remote_file) . " " . escapeshellarg($downloaded_bundle_path);
   //execute the command (php manual)
   exec($command, $output, $result_code);
   //check if the execution was even done
   if($result_code !== 0) {
     //remover the temp folder if unpackaging fails
     cleanup($temp_folder);
+    if (file_exists($downloaded_bundle_path))
+      {
+        cleanup($downloaded_bundle_path);
+      }
     return [
       "success" => false, 
-      "message" => "Failed to unpack bundle"
+      "message" => "Failed to fetch bundle"
     ];
   }
+
+  //extract the downloaded bundle
+  $command = "tar -xzf " . escapeshellarg($downloaded_bundle_path) . " -C " . escapeshellarg($temp_folder);
+
+  exec($command, $output, $result_code);
+
+  if($result_code !== 0)
+    {
+      cleanup($temp_folder);
+      cleanup($downloaded_bundle_path);
+      return 
+      [
+        "success" => false,
+        "message" => "Failed to extract the bundle"
+      ];
+
+    }
 
   // read bundle.ini file (php manual)
   $manifest = parse_ini_file($temp_folder . "/bundle.ini", true);
   //check if the file was read
   if($manifest === false) {
     cleanup($temp_folder);
+    cleanup($downloaded_bundle_path);
     return [
       "success" => false, 
       "message" => "Failed to read bundle.ini"
@@ -83,6 +126,7 @@ function doInstallBundle($bundle_path)
         {
           //clean up if the directory creation fails
           cleanup($temp_folder);
+          cleanup($downloaded_bundle_path);
           return [
             "success" => false, 
             "message" => "Failed to create destination directory: " . dirname($destination)
@@ -93,6 +137,7 @@ function doInstallBundle($bundle_path)
   if(!copy($source_path, $destination)) 
     {
       cleanup($temp_folder);
+      cleanup($downloaded_bundle_path);
       return [
         "success" => false, 
         "message" => "Failed to copy file: $source"
@@ -112,6 +157,7 @@ function doInstallBundle($bundle_path)
       if($result_code !== 0) 
       {
         cleanup($temp_folder);
+        cleanup($downloaded_bundle_path);
         return [
           "success" => false, 
           "message" => "Failed to execute command: $cmd"
@@ -128,6 +174,7 @@ function doInstallBundle($bundle_path)
         if(!preg_match('/^[a-zA-Z0-9._@-]+$/', $svc)) 
         {
           cleanup($temp_folder);
+          cleanup($downloaded_bundle_path);
           return [
             "success" => false, 
             "message" => "Invalid service name: $svc"
@@ -140,6 +187,7 @@ function doInstallBundle($bundle_path)
         if($result_code !== 0)
           { 
             cleanup($temp_folder);
+            cleanup($downloaded_bundle_path);
             return [
               "success" => false, 
               "message" => "Failed to restart service: $svc"
@@ -148,14 +196,16 @@ function doInstallBundle($bundle_path)
       }
     //clean up the temp folder
     cleanup($temp_folder);
+    cleanup($downloaded_bundle_path);
 
     return [
       "success" => true, 
       "message" => "Bundle installed successfully"
     ];
 
-
  }
+
+
 
 function requestProcessor($request)
 {
@@ -190,10 +240,12 @@ function requestProcessor($request)
 
 }
 }
-// start the server
-$server = new rabbitMQServer("testRabbitMQ.ini","installerServer");
+//get the installer section from the env
+$installer_section = getenv("INSTALLER_SECTION");
+//start the server
+$server = new rabbitMQServer("testRabbitMQ.ini", $installer_section);
 
-echo "Installer listener started".PHP_EOL;
+echo "Installer listener started ". $installer_section . PHP_EOL;
 $server->process_requests('requestProcessor');
 
 exit();

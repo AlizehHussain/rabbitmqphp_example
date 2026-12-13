@@ -359,7 +359,7 @@ function checkGuard($status, $env)
 }
 
 //
-function doDeployBundle($bundle_name, $version_num, $env)
+function doDeployBundle($bundle_name, $version_num, $env, $layer)
 {
   //get teh bundle name from request & check if its valid, not empty,
    //not longer than 255 char and matches regex
@@ -432,13 +432,22 @@ function doDeployBundle($bundle_name, $version_num, $env)
       "bundle_path" => $disk_loc
     ];
 
+    $installer_section = getInstallerSection($env, $layer);
+    if($installer_section === null)
+    {
+      return [
+        "success" => false,
+        "message" => "Invalid environment/layer combination"
+      ];
+    }
+
     //retuen the installer response to the deploy listener
-    $client = new rabbitMQClient("testRabbitMQ.ini","installerServer");
+    $client = new rabbitMQClient("testRabbitMQ.ini", $installer_section);
     $response = $client->send_request($request);
     return $response; 
 }
 
-function doRollBack($bundle_name, $env)
+function doRollBack($bundle_name, $env, $layer)
 {
   //check bundle name is valid
   if(empty($bundle_name) ||
@@ -484,7 +493,7 @@ function doRollBack($bundle_name, $env)
         ];
       } 
       //deploy the highest passed version
-      return doDeployBundle($bundle_name, $highest_version, $env);
+      return doDeployBundle($bundle_name, $highest_version, $env, $layer);
     }
     catch(Throwable $e)
     {
@@ -495,6 +504,36 @@ function doRollBack($bundle_name, $env)
       ];
     }
 }
+
+ function getInstallerSection ($env, $layer)
+ {
+  //check if the env and layer are valid strings
+  if(!is_string($env) || !is_string($layer) || empty($env) || empty($layer))
+  {
+    return null;
+  }
+  // check from the list of env and layer combo
+  $sections = [
+    "qa" => [
+    "frontend" => "installerQAFrontend",
+    "dmz" => "installerQADMZ",
+    "backend" => "installerQABackend"
+    ],
+    "prod" => [
+    "frontend" => "installerProdFrontend",
+    "dmz" => "installerProdDMZ",
+    "backend" => "installerProdBackend"    
+  ]
+  ];
+
+  //check if the combo even exists
+  if(!isset($sections[$env][$layer]))
+    {
+      return null;
+    }
+
+  return $sections[$env][$layer];
+ }
 
 
 function requestProcessor($request)
@@ -519,9 +558,9 @@ function requestProcessor($request)
       $request['disk_location'] ?? "");
     case "deploy_bundle":
       return doDeployBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "", 
-      $request['env'] ?? "");
+      $request['env'] ?? "", $request['layer'] ?? "");
     case "rollback":
-      return doRollBack($request['bundle_name'] ??  "", $request['env'] ?? "");
+      return doRollBack($request['bundle_name'] ??  "", $request['env'] ?? "", $request['layer'] ?? "");
 
 
     default:
