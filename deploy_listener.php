@@ -129,7 +129,7 @@ function doSetStatus($bundle_name, $version_num, $status)
       }
 
       //check the status only includes passed or failed
-      if($status !== "passed" && $status !== "failed")
+      if($status !== "new" &&$status !== "passed" && $status !== "failed")
       {
         return [
           "success" => false, 
@@ -324,6 +324,179 @@ function doRegisterBundle($bundle_name, $version_num)
     }
 }
 
+//check to see if bundle status is allowed for the diff env
+function checkGuard($status, $env)
+{
+  //no failed bundles allowed 
+  if ($status === "failed") 
+  {
+    return [
+      "success" => false, 
+      "message" => "Failed bundles cannot be deployed"
+    ];
+  }
+  //allow new and passed bundles in qa
+  if ($env === "qa" && ($status === "new" || $status === "passed")) 
+  {
+    return [
+      "success" => true, 
+      "message" => "Bundle can be deployed to QA"
+    ];
+  }
+  //allow only passed bundles in prod
+  if ($env === "prod" && $status === "passed")
+  {
+    return [
+      "success" => true, 
+      "message" => "Bundle can be deployed to Prod"
+    ];
+    }
+    //reject all other options
+    return [
+      "success" => false, 
+      "message" => "Bundle cannot be deployed to $env"
+    ];
+}
+
+//
+function doDeployBundle($bundle_name, $version_num, $env)
+{
+  //get teh bundle name from request & check if its valid, not empty,
+   //not longer than 255 char and matches regex
+    if(empty($bundle_name) || 
+    !is_string($bundle_name) || strlen($bundle_name) > 255 ||
+    !preg_match ('/^[a-zA-Z0-9_-]+$/', $bundle_name))
+    {
+    return[
+      "success" => false, 
+      "message" => "Invalid bundle name"
+      ];
+      }
+    // check if the version num is a number, int and greater than 0
+    if(!is_numeric($version_num) || $version_num != (int)$version_num ||
+        $version_num <=0) 
+      {
+        return [
+          "success" => false, 
+          "message" => "Invalid version number"
+        ];
+      }
+    //check env is either qa or prod
+    if($env !== "qa" && $env !== "prod")
+    {
+      return [
+        "success" => false, 
+        "message" => "Invalid environment"
+      ];
+    }
+    $conn = getConnection();
+    //get the status and location of the bundle 
+    $stmt = $conn->prepare(
+      "SELECT status, disk_loc
+      FROM Versions
+      WHERE bundle_name = ? AND version_num = ?"
+    );
+    $stmt->bind_param("si", $bundle_name, $version_num);
+    $stmt->execute();
+    $stmt->bind_result($status, $disk_loc);
+    //checl version exists
+    if(!$stmt->fetch())
+    {
+      $stmt->close();
+      return [
+        "success" => false, 
+        "message" => "Bundle version not found"
+      ];
+    }
+    $stmt->close();
+
+    //check if bundle is registered and has a disk location
+    if($disk_loc === null) 
+      {
+        return [
+          "success" => false, 
+          "message" => "Bundle version is not registered"
+        ];
+      }
+
+    //check if bundle can be deployed
+    $guard_result = checkGuard($status, $env);
+    if(!$guard_result['success'])
+    {
+      return $guard_result;
+    }
+
+    //send installer request
+    $request = [
+      "type" => "install_bundle",
+      "bundle_path" => $disk_loc
+    ];
+
+    //retuen the installer response to the deploy listener
+    $client = new rabbitMQClient("testRabbitMQ.ini","installerServer");
+    $response = $client->send_request($request);
+    return $response; 
+}
+
+function doRollBack($bundle_name, $env)
+{
+  //check bundle name is valid
+  if(empty($bundle_name) ||
+    !is_string($bundle_name) || strlen($bundle_name) > 255 ||
+    !preg_match ('/^[a-zA-Z0-9_-]+$/', $bundle_name))
+  {
+    return [
+      "success" => false, 
+      "message" => "Invalid bundle name"
+    ];  
+  }
+    //check env is either qa or prod
+    if($env !== "qa" && $env !== "prod")
+    {
+      return [
+        "success" => false, 
+        "message" => "Invalid environment"
+      ];
+    } 
+
+    try {
+      // connect to database
+      $conn = getConnection();
+      // get the highest version
+      $stmt = $conn->prepare(
+        "SELECT MAX(version_num)
+        FROM Versions 
+        WHERE bundle_name = ? AND status = 'passed' AND disk_loc IS NOT NULL"
+      );
+      //bind, execute, and fetch the result
+      $stmt->bind_param("s", $bundle_name);
+      $stmt->execute();
+      $stmt->bind_result($highest_version);
+      $stmt->fetch();
+      $stmt->close();
+
+      //check if the version is passed
+      if($highest_version === null) 
+      {
+        return [
+          "success" => false, 
+          "message" => "No passed version found to rollback to"
+        ];
+      } 
+      //deploy the highest passed version
+      return doDeployBundle($bundle_name, $highest_version, $env);
+    }
+    catch(Throwable $e)
+    {
+      error_log("Rollback error: " . $e->getMessage());
+      return [
+        "success" => false, 
+        "message" => "Rollback error"
+      ];
+    }
+}
+
+
 function requestProcessor($request)
 {
   //check if we got a good request type
@@ -344,6 +517,11 @@ function requestProcessor($request)
     case "register_bundle":
       return doRegisterBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "",
       $request['disk_location'] ?? "");
+    case "deploy_bundle":
+      return doDeployBundle($request['bundle_name'] ??  "", $request['version_num'] ?? "", 
+      $request['env'] ?? "");
+    case "rollback":
+      return doRollBack($request['bundle_name'] ??  "", $request['env'] ?? "");
 
 
     default:
