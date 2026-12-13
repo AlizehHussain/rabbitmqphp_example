@@ -1,0 +1,20 @@
+[Unit]
+     
+Description=Bundle Installer Listener
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=deploy
+WorkingDirectory=/opt/deploy-installer               
+ExecStart=/usr/bin/php /opt/deploy-installer/installer_listener.php
+Environment="DEPLOY_HOST=100.94.129.76"
+Environment="DEPLOY_USER=alizeh"
+Environment="DEPLOY_KEY=/home/deploy/.ssh/deploy_fetch"
+Environment="INSTALLER_SECTION=REPLACE_WITH_INSTALLER_SECTION"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
