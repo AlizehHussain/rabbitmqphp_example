@@ -1,11 +1,11 @@
 #!/bin/bash
-# failover.sh file run on my standby machine when Prod goes down.
-# It turns the standby into the new Prod backend.
+# this file runs on my standby machine when Prod goes down
+# so it turns the standby into the new Prod backend.
 
 echo "=== 1. Stop copying from Prod and make the database writable ==="
-# STOP REPLICA      = stop pulling changes from Prod
+# STOP REPLICA = stop pulling changes from Prod
 # RESET REPLICA ALL = forget Prod, so it doesn't start copying again after a reboot
-# read_only = OFF   = let the listener save new data (logins, picks, etc.)
+# read_only = OFF = let the listener save new data (logins, picks, etc.)
 sudo mysql -e "STOP REPLICA; RESET REPLICA ALL; SET GLOBAL read_only = OFF;"
 
 # This line changes the config file too, so read_only stays OFF after a reboot
