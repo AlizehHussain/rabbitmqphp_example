@@ -19,4 +19,4 @@ echo "=== 3. Check that everything is running ==="
 systemctl is-active rabbitmq-server db-listener email-listener send-reminders.timer
 sudo mysql -e "SELECT @@read_only AS read_only;"
 
-echo "Failover done. Tell the team to set BROKER_HOST = 100.86.179.125"
+echo "Failover done. Everyone set BROKER_HOST = 100.86.179.125"
