@@ -69,7 +69,7 @@ if ($action == "deploy")
 
 //connect to deployment server
 $deploy_section = getenv("DEPLOY_SECTION") ?: "testServer";
-$client = new rabbitMQClient("testRabbitMQ.ini","testServer");
+$client = new rabbitMQClient("testRabbitMQ.ini", $deploy_section);
 $response = $client->send_request($request);
 //$response = $client->publish($request);
 
