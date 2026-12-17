@@ -1,18 +1,10 @@
-THIS IS HOW DMZ WORKS
-
 GO TO ./git/rabbitmqphp_example/dmz/scripts
 
 THERE SHOULD BE 2 FILES: publish_events.php, update_events.sh
 
-THESE FILES SHOULD BE CRONTABBED
-
 check crontab -e 
 
 0 */6 * * * ( /home/nickd1019/git/rabbitmqphp_example/dmz/scripts/update_events.sh && /usr/bin/php /home/nickd1019/git/rabbitmqphp_example/dmz/scripts/publish_events.php; ) >> /opt/eventplanner/cron.log 2>&1
-
-TWO FILES RAN AUTOMATICALLY TO GRAB EVENTS AND PUBLISH THEM
-
-that is all.
 
 VM Specs:
 -VMware Workstation Pro
